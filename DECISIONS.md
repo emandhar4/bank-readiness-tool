@@ -31,4 +31,19 @@ Each entry: what we chose, why, and what an interviewer might ask.
 - The questionnaire follows the public logic-model idea (inputs → activities → outputs → outcomes) but uses my own dimension names, questions, level names, and scoring.
 - The "Financial Payoff" dimension is partly scored from the bank's real FDIC percentiles. That way the memo can point out gaps between what a bank says about itself and what its numbers show.
 
+## 7. How peers are chosen
+- **Size first:** asset bands match the regulators' UBPR breaks ($100M, $300M, $1B, $3B, $10B), so they're defensible to a banker.
+- **Then geography:** same state. If that gives fewer than 10 peers, widen to the bank's FDIC region (6 regions), then nationwide. The screen always says which rule was used.
+- **Why 10:** with fewer peers, one bank moves a percentile by 10+ points. Live data: state-only leaves 17% of banks with fewer than 10 peers; the region fallback brings that to 0%.
+- **Excluded:** the bank itself, credit-card specialists, and banks with no valid trailing efficiency ratio.
+- **Real example:** Colony Bank ($3.6B, GA) has fewer than 10 $3B–$10B peers in Georgia, so it widens to 25 banks in the FDIC Atlanta region. Its 64.1% efficiency ratio vs. a 56.3% peer median puts it at the 24th percentile.
+
+## 8. Percentile rank
+- Percentile = % of peers this bank beats, with ties counting half. The direction depends on the metric: for efficiency ratio, lower beats higher.
+- Loan-to-deposit isn't ranked, because neither high nor low is "better."
+
+## 9. Speed: a saved snapshot of all banks
+- 5 quarters × ~4,300 banks takes ~25 seconds to pull live, which is too slow for a demo.
+- We save it as a 1.3 MB compressed file that loads in 0.02 seconds. The app refreshes it automatically when the FDIC publishes a newer quarter, and uses it as a fallback if the API is down.
+
 *(More entries added each milestone: peer groups, scoring math, the AI prompt, demo mode.)*
