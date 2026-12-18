@@ -1,0 +1,18 @@
+# Confidential internship files - never commit
+reference/
+
+# Secrets
+.env
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Local cache / OS
+.cache/
+*.sqlite
+.DS_Store
