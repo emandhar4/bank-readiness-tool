@@ -2,7 +2,8 @@
 import pandas as pd
 import streamlit as st
 
-from bank_tool import fdic
+from bank_tool import charts, data_store, fdic
+from bank_tool import peers as peers_mod
 from bank_tool.metrics import METRICS, latest_snapshot, merger_flags, missing_quarters, bank_metrics
 
 st.set_page_config(page_title="Bank Innovation Readiness", page_icon="🏦", layout="centered")
@@ -21,6 +22,12 @@ def cached_search(name: str, state: str) -> pd.DataFrame:
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
 def cached_financials(cert: int) -> pd.DataFrame:
     return fdic.get_bank_financials(cert)
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def cached_universe() -> tuple[pd.DataFrame, str]:
+    history, note = data_store.load_history()
+    return peers_mod.universe_metrics(history), note
 
 
 def fmt_pct(x, digits=1):
@@ -99,5 +106,60 @@ if name.strip():
         table["date"] = table["date"].dt.strftime("%Y-%m-%d")
         table["assets"] = table["assets"].map(fmt_assets)
         st.dataframe(table.rename(columns={k: v[0] for k, v in METRICS.items()}), hide_index=True)
+
+    # ---- 2. Peer group ------------------------------------------------------
+    st.header("2. Peer group")
+    try:
+        with st.spinner("Loading all-bank data for peer comparison..."):
+            universe, source_note = cached_universe()
+    except Exception:
+        st.error("Peer data is unavailable right now (FDIC API down and no saved snapshot).")
+        st.stop()
+    cert = int(bank.CERT)
+    if cert not in universe.index:
+        st.warning("This bank isn't in the latest all-bank FDIC quarter, so peers can't be built.")
+        st.stop()
+    default_band = universe.loc[cert, "band"]
+    with st.expander("Adjust peer group", expanded=False):
+        band = st.selectbox("Asset-size band", range(len(peers_mod.BANDS)),
+                            index=int(default_band) if not pd.isna(default_band) else 2,
+                            format_func=lambda i: peers_mod.BANDS[i][0])
+        geo = st.radio("Geography", ["auto", "state", "region", "national"], horizontal=True,
+                       format_func={"auto": "Auto", "state": "Same state", "region": "FDIC region",
+                                    "national": "Nationwide"}.get)
+    peer_df, rule = peers_mod.select_peers(universe, cert, band=band, geography=geo)
+    st.markdown(f"**{len(peer_df)} peers**: {rule}.")
+    st.caption(f"Peers = banks of similar size nearby, the way bank consultants and regulators "
+               f"compare performance. {source_note}.")
+    if len(peer_df) < peers_mod.MIN_PEERS:
+        st.warning("Small peer group: percentile ranks can swing a lot with one bank.")
+    if int(band) == 5:
+        st.info("This bank is larger than a typical community bank ($10B+).")
+
+    # ---- 3. Benchmark ------------------------------------------------------
+    st.header("3. How it stacks up")
+    me = universe.loc[cert]
+    summary = peers_mod.peer_summary(peer_df)
+    ranks, rows = {}, []
+    for key, (label, explain, lower_better) in METRICS.items():
+        val = me[key]
+        med = summary.loc[key, "median"]
+        rank = None if lower_better is None else peers_mod.percentile_rank(
+            val, peer_df[key], lower_is_better=lower_better)
+        if rank is not None:
+            ranks[label] = rank
+        rows.append({"Metric": label, "This bank": fmt_pct(val, 2), "Peer median": fmt_pct(med, 2),
+                     "Percentile": "-" if rank is None else f"{rank:.0f}"})
+    st.plotly_chart(charts.efficiency_trend(bank_metrics(fin).tail(8), summary.loc["efficiency_ratio", "median"]),
+                    use_container_width=True, config={"displayModeBar": False})
+    st.caption("The blue line is this bank's quarterly efficiency ratio. The green dashed line is the "
+               "52% mark that top-innovating community banks run below (my internship research; about "
+               "the top quartile in live FDIC data). The gray line is the peer median.")
+    st.plotly_chart(charts.percentile_bars(ranks), use_container_width=True, config={"displayModeBar": False})
+    st.caption("Percentile = share of peers this bank beats. 75+ is top quartile (green), under 25 is "
+               "bottom quartile (red). Loan-to-deposit has no 'better' direction, so it isn't ranked.")
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    st.session_state["benchmark"] = {"bank": bank.NAME, "cert": cert, "rule": rule, "n_peers": len(peer_df),
+                                     "metrics": rows, "ranks": ranks, "as_of": as_of}
 else:
     st.info("Type a bank name to start. Try **Colony** with state **GA**.")
