@@ -18,33 +18,31 @@ def _latin1(text: str) -> str:
 
 def memo_pdf(bank: str, memo_md: str, disclaimer: str, source_note: str) -> bytes:
     pdf = FPDF(format="Letter")
-    pdf.set_auto_page_break(True, margin=18)
-    pdf.set_margins(20, 18, 20)
+    pdf.set_auto_page_break(True, margin=14)
+    pdf.set_margins(20, 14, 20)
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 16)
-    pdf.multi_cell(0, 8, _latin1(f"Innovation Readiness Memo: {bank}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(0, 8, _latin1(f"Innovation Readiness Memo: {bank}"), align="L", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
     pdf.set_text_color(90, 90, 90)
-    pdf.multi_cell(0, 5, _latin1(f"Prepared {date.today():%B %d, %Y} - {source_note}"), new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(3)
+    pdf.multi_cell(0, 5, _latin1(f"Prepared {date.today():%B %d, %Y} - {source_note}"), align="L", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "I", 8.5)
+    pdf.multi_cell(0, 4.5, _latin1(disclaimer), align="L", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
     pdf.set_text_color(0, 0, 0)
     for raw in memo_md.splitlines():
         line = _latin1(raw.rstrip())
         if not line.strip():
-            pdf.ln(2)
+            pdf.ln(1)
             continue
         if line.startswith("#"):
             pdf.ln(2)
             pdf.set_font("Helvetica", "B", 12)
-            pdf.multi_cell(0, 7, line.lstrip("#").strip(), new_x="LMARGIN", new_y="NEXT")
+            pdf.multi_cell(0, 7, line.lstrip("#").strip(), align="L", new_x="LMARGIN", new_y="NEXT")
             continue
-        pdf.set_font("Helvetica", "", 10.5)
+        pdf.set_font("Helvetica", "", 10)
         indent = 4 if re.match(r"^\s*([-*]|\d+\.)\s", line) else 0
         line = re.sub(r"^\s*[-*]\s", "- ", line)
         pdf.set_x(pdf.l_margin + indent)
-        pdf.multi_cell(0, 5.5, line, markdown=True, new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(4)
-    pdf.set_font("Helvetica", "I", 8.5)
-    pdf.set_text_color(110, 110, 110)
-    pdf.multi_cell(0, 4.5, _latin1(disclaimer), new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(0, 5, line, markdown=True, align="L", new_x="LMARGIN", new_y="NEXT")
     return bytes(pdf.output())

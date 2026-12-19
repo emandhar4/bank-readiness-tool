@@ -52,6 +52,10 @@ def _facts(ctx: dict) -> str:
     return "\n".join(lines)
 
 
+def _ideas(ctx: dict) -> str:
+    return "\n".join(f"- {n}: {PLAYBOOK[n][0]} {PLAYBOOK[n][1]}" for n, _ in ctx["gaps"])
+
+
 def build_prompt(ctx: dict) -> str:
     return f"""You are a technology consultant writing a one-page memo to a community bank's CEO.
 Use ONLY the facts below. Do not invent any number, bank name, or statistic. Quote numbers exactly as given.
@@ -60,7 +64,15 @@ A high efficiency ratio can reflect a period of technology investment, so don't 
 FACTS
 {_facts(ctx)}
 
-Write in plain English, using markdown with these exact headings:
+STARTER IDEAS FOR THE WEAKEST AREAS (adapt and make specific; don't copy verbatim)
+{_ideas(ctx)}
+
+Rules: plain English a busy CEO can skim. Never describe the memo itself. Each 90-day step must be a
+concrete action someone could put on a calendar (e.g. "list every system that holds customer data"),
+not a vague verb like "optimize" or "audit frameworks". Tie at least one recommendation to the
+efficiency ratio gap.
+
+Write in markdown with these exact headings:
 ## Executive summary
 (exactly 3 sentences)
 ## Where the bank stands vs. peers
@@ -79,13 +91,16 @@ def generate_ai(prompt: str, api_key: str | None = None) -> tuple[str | None, st
         return None, "No Gemini API key configured"
     try:
         from google import genai
-        client = genai.Client(api_key=api_key)
+        from google.genai import types
+        # Fail fast: on 503 "high demand" the SDK's default retries take ~2 minutes; move to the next model instead.
+        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(
+            timeout=30_000, retry_options=types.HttpRetryOptions(attempts=1)))
     except Exception as e:  # pragma: no cover - import/config failure
         return None, f"Gemini client unavailable ({type(e).__name__})"
     last = ""
     for model in MODELS:
         try:
-            r = client.interactions.create(model=model, input=prompt, timeout=45)
+            r = client.interactions.create(model=model, input=prompt)
             text = (getattr(r, "output_text", None) or "").strip()
             if text:
                 return text, f"Written by {model}"
