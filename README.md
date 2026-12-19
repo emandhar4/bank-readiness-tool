@@ -2,7 +2,7 @@
 
 Benchmark any US bank against its peers using live FDIC data, score its readiness to innovate, and get a one-page executive memo, in about two minutes.
 
-**Live app:** _link added after deployment_ · Built by Mandhar Eppakayala (UGA Terry, MIS)
+**Live app:** [community-bank-readiness.streamlit.app](https://community-bank-readiness.streamlit.app/) · Built by Mandhar Eppakayala (UGA Terry, MIS)
 
 *Inspired by my consulting internship work with community banks.*
 

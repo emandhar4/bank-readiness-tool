@@ -10,7 +10,8 @@ import re
 
 DISCLAIMER = ("AI-generated draft for discussion only. Not financial, investment, or regulatory advice. "
               "Figures are from public FDIC Call Report data; readiness scores are self-reported.")
-MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]
+# Flash-lite first: it answers in ~3s; the larger model often hangs on 503s until the 30s timeout.
+MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"]
 
 # 90-day starter actions per dimension (original wording; generic consulting practice).
 PLAYBOOK = {
