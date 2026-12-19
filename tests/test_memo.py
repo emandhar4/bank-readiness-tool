@@ -39,3 +39,21 @@ def test_pdf_is_valid_and_handles_unicode():
     text, note = memo.make_memo(_ctx(), api_key=None)
     pdf = pdf_export.memo_pdf("Test Bank “Ünicode” → ok", text + "\n- emoji 🏦", memo.DISCLAIMER, note)
     assert pdf[:5] == b"%PDF-" and len(pdf) > 1500
+
+
+def test_hallucination_check():
+    ctx = _ctx()
+    assert memo.unverified_numbers("Efficiency 64.09% vs 56.29%, 24th percentile. Days 61-90.", ctx) == []
+    assert memo.unverified_numbers("Inventory the 5 systems; save $2.4M", ctx) == ["2.4", "5"]
+
+
+def test_ai_memo_with_invented_number_falls_back(monkeypatch):
+    monkeypatch.setattr(memo, "generate_ai", lambda p, k=None: ("## Executive summary\nCut 7 branches.", "Written by x"))
+    text, note = memo.make_memo(_ctx())
+    assert "not in the data (7)" in note and "## Top 3 gaps" in text
+
+
+def test_clean_ai_memo_kept(monkeypatch):
+    monkeypatch.setattr(memo, "generate_ai", lambda p, k=None: ("Efficiency is 64.09%.", "Written by x"))
+    text, note = memo.make_memo(_ctx())
+    assert text == "Efficiency is 64.09%." and "checked" in note

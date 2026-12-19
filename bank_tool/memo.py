@@ -6,6 +6,7 @@ writes prose around them, and the prompt forbids inventing numbers.
 from __future__ import annotations
 
 import os
+import re
 
 DISCLAIMER = ("AI-generated draft for discussion only. Not financial, investment, or regulatory advice. "
               "Figures are from public FDIC Call Report data; readiness scores are self-reported.")
@@ -150,9 +151,24 @@ def template_memo(ctx: dict) -> str:
     return "\n".join(out)
 
 
+# Numbers the memo structure itself uses (scale, plan days, list counts), not data claims.
+_STRUCTURAL = {"0", "1", "2", "3", "4", "30", "31", "60", "61", "90", "100"}
+_NUM = re.compile(r"(?<![A-Za-z])\d+(?:\.\d+)?")
+
+
+def unverified_numbers(text: str, ctx: dict) -> list[str]:
+    """Numbers in the memo that don't appear in the facts we gave the AI (hallucination check)."""
+    allowed = set(_NUM.findall(_facts(ctx) + " " + ctx["as_of"])) | _STRUCTURAL
+    allowed |= {a.rstrip("0").rstrip(".") for a in allowed if "." in a}  # 3.10 -> 3.1
+    return sorted({n for n in _NUM.findall(text) if n not in allowed and n.rstrip("0").rstrip(".") not in allowed})
+
+
 def make_memo(ctx: dict, api_key: str | None = None) -> tuple[str, str]:
-    """Returns (markdown memo, source note)."""
+    """Returns (markdown memo, source note). AI text with any unverified number is discarded."""
     text, note = generate_ai(build_prompt(ctx), api_key)
     if text:
-        return text, note
+        bad = unverified_numbers(text, ctx)
+        if not bad:
+            return text, note + " · every number checked against FDIC data"
+        note = f"AI memo contained numbers not in the data ({', '.join(bad[:5])})"
     return template_memo(ctx), f"{note}; showing the rules-based memo built from the same data"
