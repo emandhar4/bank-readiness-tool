@@ -46,4 +46,17 @@ Each entry: what we chose, why, and what an interviewer might ask.
 - 5 quarters × ~4,300 banks takes ~25 seconds to pull live, which is too slow for a demo.
 - We save it as a 1.3 MB compressed file that loads in 0.02 seconds. The app refreshes it automatically when the FDIC publishes a newer quarter, and uses it as a fallback if the API is down.
 
+## 10. Scoring the self-assessment
+- 18 original questions in 6 areas; each answer describes a real behavior and is worth 1–4.
+- Area score = average of its answers. Overall index = (average area score − 1) ÷ 3 × 100, so all-1s = 0 and all-4s = 100.
+- Levels: under 1.75 Getting Started, under 2.5 Building, under 3.25 Scaling, else Leading.
+- **Financial Payoff is partly automatic:** the efficiency ratio and ROA percentiles vs. peers become 1–4 by quartile. That keeps one area grounded in real numbers instead of opinion.
+- **"Say vs. do" check:** if a bank says it measures technology payoff (question 4.3) but its FDIC numbers rank weak, the tool flags the gap.
+
+## 11. The AI memo
+- The tool calculates every number itself. The AI only writes sentences around them, and the prompt forbids inventing numbers.
+- Order: Gemini's main free model, then a lighter backup model, then a rules-based memo built from the same facts. The demo never breaks, even without internet AI.
+- The memo carries a label saying it is AI-generated and not financial advice. The page warns not to enter confidential information, since free-tier prompts may be used by the provider.
+- PDF export uses plain built-in fonts, so it works anywhere. Unusual characters are swapped for safe ones.
+
 *(More entries added each milestone: peer groups, scoring math, the AI prompt, demo mode.)*

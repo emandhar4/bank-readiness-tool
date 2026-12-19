@@ -1,12 +1,23 @@
 """Community Bank Innovation Readiness Tool: Streamlit entry point."""
+import os
+
 import pandas as pd
 import streamlit as st
+from dotenv import load_dotenv
 
-from bank_tool import charts, data_store, fdic
+from bank_tool import assessment, charts, data_store, fdic, memo, pdf_export
 from bank_tool import peers as peers_mod
 from bank_tool.metrics import METRICS, latest_snapshot, merger_flags, missing_quarters, bank_metrics
 
 st.set_page_config(page_title="Bank Innovation Readiness", page_icon="🏦", layout="centered")
+load_dotenv()
+
+
+def gemini_key() -> str | None:
+    try:
+        return st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
+    except Exception:  # no secrets.toml
+        return os.getenv("GEMINI_API_KEY")
 
 STATES = ["", "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN",
           "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ",
@@ -140,12 +151,13 @@ if name.strip():
     st.header("3. How it stacks up")
     me = universe.loc[cert]
     summary = peers_mod.peer_summary(peer_df)
-    ranks, rows = {}, []
+    ranks, rows, pct_by_key = {}, [], {}
     for key, (label, explain, lower_better) in METRICS.items():
         val = me[key]
         med = summary.loc[key, "median"]
         rank = None if lower_better is None else peers_mod.percentile_rank(
             val, peer_df[key], lower_is_better=lower_better)
+        pct_by_key[key] = rank
         if rank is not None:
             ranks[label] = rank
         rows.append({"Metric": label, "This bank": fmt_pct(val, 2), "Peer median": fmt_pct(med, 2),
@@ -159,7 +171,63 @@ if name.strip():
     st.caption("Percentile = share of peers this bank beats. 75+ is top quartile (green), under 25 is "
                "bottom quartile (red). Loan-to-deposit has no 'better' direction, so it isn't ranked.")
     st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
-    st.session_state["benchmark"] = {"bank": bank.NAME, "cert": cert, "rule": rule, "n_peers": len(peer_df),
-                                     "metrics": rows, "ranks": ranks, "as_of": as_of}
+    bench = {"bank": bank.NAME, "cert": cert, "rule": rule, "n_peers": len(peer_df),
+             "metrics": rows, "ranks": ranks, "as_of": as_of}
+
+    # ---- 4. Self-assessment -----------------------------------------------
+    st.header("4. Innovation readiness self-assessment")
+    st.caption("18 quick questions in 6 areas. Pick the answer closest to what the bank does today. "
+               "Two questions are scored automatically from the FDIC numbers above.")
+    auto = assessment.auto_answers(pct_by_key)
+    answers: dict[str, int | None] = dict(auto)
+    for dim_key, (dim_name, questions) in assessment.DIMENSIONS.items():
+        with st.expander(dim_name, expanded=False):
+            for q in questions:
+                if q.auto_metric:
+                    val = auto[q.id]
+                    pct = pct_by_key.get(q.auto_metric)
+                    st.markdown(f"**{q.text}:** "
+                                + ("n/a (not enough data)" if val is None else
+                                   f"{assessment.LEVELS[val]} ({val}/4), percentile {pct:.0f}"))
+                    continue
+                choice = st.radio(q.text, [1, 2, 3, 4], index=None, key=f"q_{cert}_{q.id}",
+                                  format_func=lambda i, q=q: q.answers[i - 1])
+                answers[q.id] = choice
+    result = assessment.score(answers)
+    n_answered = sum(1 for q in assessment.all_questions() if q.answers and answers.get(q.id))
+    st.progress(n_answered / 16, text=f"{n_answered} of 16 questions answered")
+    if result["index"] is not None:
+        c1, c2 = st.columns(2)
+        c1.metric("Readiness index", f"{result['index']:.0f} / 100", help="(average dimension score - 1) / 3 x 100")
+        c2.metric("Overall level", result["level"])
+        st.plotly_chart(charts.readiness_radar(result["dimensions"]), use_container_width=True,
+                        config={"displayModeBar": False})
+        st.caption("Each spoke is one area, scored 1 (Getting Started) to 4 (Leading). "
+                   "A lopsided shape shows where the bank is strong and where it is held back.")
+    gap_list = assessment.gaps(result)
+    say_do = assessment.say_do_gap(answers)
+    if say_do is not None and say_do >= 1.5:
+        st.warning("The bank reports measured payoff from technology, but its FDIC efficiency and ROA rank "
+                   "weak vs. peers. That gap is worth a conversation.")
+
+    # ---- 5. Memo ------------------------------------------------------------
+    st.header("5. Executive memo")
+    st.caption("Do not enter confidential information: free-tier AI prompts may be used by the provider.")
+    if n_answered < 16:
+        st.info("Answer all 16 questions above to generate the memo.")
+    else:
+        memo_key = f"memo_{cert}_{hash(tuple(sorted((k, v) for k, v in answers.items() if v)))}"
+        if st.button("Generate memo", type="primary"):
+            ctx = memo.build_context(bench, result, gap_list, say_do)
+            with st.spinner("Writing the memo..."):
+                st.session_state[memo_key] = memo.make_memo(ctx, gemini_key())
+        if memo_key in st.session_state:
+            text, note = st.session_state[memo_key]
+            st.caption(f"⚠️ {memo.DISCLAIMER}")
+            st.caption(note)
+            with st.container(border=True):
+                st.markdown(text)
+            st.download_button("Download PDF", pdf_export.memo_pdf(bank.NAME, text, memo.DISCLAIMER, note),
+                               file_name=f"readiness_memo_{cert}.pdf", mime="application/pdf")
 else:
     st.info("Type a bank name to start. Try **Colony** with state **GA**.")

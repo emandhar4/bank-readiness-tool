@@ -29,6 +29,18 @@ def efficiency_trend(bank_metrics: pd.DataFrame, peer_median: float | None) -> g
     return fig
 
 
+def readiness_radar(dims: dict) -> go.Figure:
+    """Spider chart of the 6 dimension scores on the 1-4 scale."""
+    names = [d["name"] for d in dims.values()]
+    vals = [d["score"] if d["score"] is not None else 0 for d in dims.values()]
+    fig = go.Figure(go.Scatterpolar(r=vals + vals[:1], theta=names + names[:1], fill="toself",
+                                    line=dict(color=BANK_COLOR), name="This bank"))
+    fig.update_layout(polar=dict(bgcolor="rgba(0,0,0,0)", radialaxis=dict(range=[0, 4], tickvals=[1, 2, 3, 4])),
+                      title="Readiness by dimension (4 = Leading)", showlegend=False,
+                      **{**_LAYOUT, "height": 380, "margin": dict(l=50, r=50, t=50, b=30)})
+    return fig
+
+
 def percentile_bars(ranks: dict[str, float | None]) -> go.Figure:
     """Horizontal bars: 0 = worst in peer group, 100 = best."""
     items = [(k, v) for k, v in ranks.items() if v is not None and not pd.isna(v)]
