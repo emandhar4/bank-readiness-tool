@@ -175,7 +175,7 @@ if int(band) == 5:
 # ---- 3. Benchmark --------------------------------------------------------------
 st.header("3. How it stacks up")
 chart(charts.efficiency_trend(bank_metrics(fin).tail(8), b["summary"].loc["efficiency_ratio", "median"]))
-st.caption("The blue line is this bank's quarterly efficiency ratio (cents spent to earn each dollar of "
+st.caption("The solid line is this bank's quarterly efficiency ratio (cents spent to earn each dollar of "
            "revenue). The green dashed line is the 52% mark that top-innovating community banks run below "
            "(my internship research; about the top quartile in live FDIC data). The gray line is the peer median.")
 chart(charts.percentile_bars(b["ranks"]))

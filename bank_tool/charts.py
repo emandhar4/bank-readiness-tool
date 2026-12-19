@@ -18,7 +18,8 @@ _LAYOUT = dict(height=320, margin=dict(l=10, r=10, t=40, b=10), legend=dict(orie
 def efficiency_trend(bank_metrics: pd.DataFrame, peer_median: float | None) -> go.Figure:
     df = bank_metrics.dropna(subset=["efficiency_ratio"])
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=df["date"], y=df["efficiency_ratio"], mode="lines+markers",
+    quarters = df["date"].dt.year.astype(str) + " Q" + df["date"].dt.quarter.astype(str)
+    fig.add_trace(go.Scatter(x=quarters, y=df["efficiency_ratio"], mode="lines+markers",
                              name="This bank (quarterly)", line=dict(color=BANK_COLOR, width=3)))
     fig.add_hline(y=TOP_INNOVATOR_LINE, line_dash="dash", line_color=GOOD,
                   annotation_text="52% top-innovator line", annotation_position="bottom left")
